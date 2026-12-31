@@ -1,5 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const currentDir = path.dirname(fileURLToPath(import.meta.url));
 
 function parseEnvLine(line: string): [string, string] | null {
   const trimmed = line.trim();
@@ -39,7 +42,7 @@ function loadEnvFallback(filePath: string): void {
 export function loadEnvSafely(): void {
   const candidates = [
     path.resolve(process.cwd(), '.env'),
-    path.resolve(import.meta.dirname, '../../../.env'),
+    path.resolve(currentDir, '../../../.env'),
   ];
   const seen = new Set<string>();
   for (const candidate of candidates) {

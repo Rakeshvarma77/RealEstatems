@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express, { type NextFunction, type Request, type Response } from 'express';
@@ -14,6 +15,8 @@ import ownerRoutes from './routes/owner.routes.ts';
 import referenceRatesRoutes from './routes/referenceRates.routes.ts';
 import rentalsRoutes from './routes/rentals.routes.ts';
 import salesRoutes from './routes/sales.routes.ts';
+
+const currentDir = path.dirname(fileURLToPath(import.meta.url));
 
 export interface AppOptions {
   authRateLimitMax?: number;
@@ -48,8 +51,8 @@ function getAllowedOrigins(): string[] {
 function resolveDistDir(): string | null {
   const candidates = [
     path.resolve(process.cwd(), 'dist'),
-    path.resolve(import.meta.dirname, '../../dist'),
-    path.resolve(import.meta.dirname, '../../../dist'),
+    path.resolve(currentDir, '../../dist'),
+    path.resolve(currentDir, '../../../dist'),
   ];
   return (
     candidates.find((dir) => fs.existsSync(path.join(dir, 'index.html'))) ?? null
