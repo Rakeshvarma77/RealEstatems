@@ -522,6 +522,8 @@ router.post('/supabase', async (req, res, next) => {
         ) {
           return { status: 'unverified_link' as const };
         }
+        const nextRole =
+          existingRow.role === 'admin' ? null : (role ?? null);
         const updated = await client.query(
           `UPDATE users
            SET supabase_user_id = COALESCE(supabase_user_id, $1),
@@ -529,7 +531,8 @@ router.post('/supabase', async (req, res, next) => {
                avatar_url = COALESCE($2, avatar_url),
                email_verified = $3,
                phone = COALESCE(phone, $4),
-               city = COALESCE(city, $5)
+               city = COALESCE(city, $5),
+               role = COALESCE($7::user_role, role)
            WHERE id = $6
            RETURNING ${USER_SELECT_COLUMNS}`,
           [
@@ -539,6 +542,7 @@ router.post('/supabase', async (req, res, next) => {
             phone || null,
             city || null,
             existingRow.id,
+            nextRole,
           ],
         );
         const user = mapUserPublic(updated.rows[0]);

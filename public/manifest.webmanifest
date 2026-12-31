@@ -1,0 +1,17 @@
+{
+  "name": "DirectEstate — Verified Properties & Rentals",
+  "short_name": "DirectEstate",
+  "description": "Broker-free verified property sales and student/bachelor rentals across Andhra Pradesh.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FFF0DC",
+  "theme_color": "#790B13",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

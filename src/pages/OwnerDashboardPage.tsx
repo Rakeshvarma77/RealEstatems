@@ -10,11 +10,15 @@ import {
 } from 'lucide-react';
 import type {
   InquiryRecord,
+  ListingMediaItem,
   RentalListingPrivate,
   SaleListingPrivate,
 } from '../../shared/types';
 import { api, fmtINR } from '../api/client';
+import { MediaUploadPanel } from '../components/MediaUploadPanel';
 import { useAuth } from '../context/AuthContext';
+
+export type OwnerTab = 'listings' | 'submit-sale' | 'submit-rental' | 'inquiries';
 
 const statusBadge = (status: string) =>
   status === 'approved'
@@ -24,16 +28,25 @@ const statusBadge = (status: string) =>
       : 'bg-amber-50 text-amber-800 ring-1 ring-amber-600/20';
 
 export function OwnerDashboardPage({
+  activeTab,
+  onTabChange,
   onToast,
   onRequireAuth,
 }: {
+  activeTab?: OwnerTab;
+  onTabChange?: (next: OwnerTab) => void;
   onToast: (msg: string) => void;
   onRequireAuth: () => void;
 }) {
   const { user } = useAuth();
-  const [tab, setTab] = useState<'listings' | 'submit-sale' | 'submit-rental' | 'inquiries'>(
-    'listings',
-  );
+  const [internalTab, setInternalTab] = useState<OwnerTab>('listings');
+  const tab = activeTab ?? internalTab;
+  const setTab = (next: OwnerTab) => {
+    setInternalTab(next);
+    onTabChange?.(next);
+  };
+  const [saleUploads, setSaleUploads] = useState<ListingMediaItem[]>([]);
+  const [rentalUploads, setRentalUploads] = useState<ListingMediaItem[]>([]);
   const [sales, setSales] = useState<SaleListingPrivate[]>([]);
   const [rentals, setRentals] = useState<RentalListingPrivate[]>([]);
   const [inquiries, setInquiries] = useState<InquiryRecord[]>([]);
@@ -136,8 +149,10 @@ export function OwnerDashboardPage({
         ...saleForm,
         sizeSqft: Number(saleForm.sizeSqft),
         askingPrice: Number(saleForm.askingPrice),
+        mediaIds: saleUploads.map((m) => m.id),
       });
-      onToast('Sale property submitted! It will stay hidden until an admin approves it.');
+      setSaleUploads([]);
+      onToast('Sale property submitted! Anti-fake pre-check ran and it is pending admin approval.');
       setTab('listings');
       await loadData();
     } catch (ex) {
@@ -164,8 +179,10 @@ export function OwnerDashboardPage({
           .split(',')
           .map((s) => s.trim())
           .filter(Boolean),
+        mediaIds: rentalUploads.map((m) => m.id),
       });
-      onToast('Rental room submitted! It will stay hidden until an admin approves it.');
+      setRentalUploads([]);
+      onToast('Rental room submitted! Anti-fake pre-check ran and it is pending admin approval.');
       setTab('listings');
       await loadData();
     } catch (ex) {
@@ -290,6 +307,19 @@ export function OwnerDashboardPage({
                       )}
                     </div>
                   </div>
+                  {s.autoVerification && (
+                    <p
+                      className={`text-[11px] rounded-lg px-3 py-1.5 border ${
+                        s.autoVerification.status === 'passed'
+                          ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                          : s.autoVerification.status === 'failed'
+                            ? 'bg-rose-50 border-rose-200 text-rose-800'
+                            : 'bg-amber-50 border-amber-200 text-amber-800'
+                      }`}
+                    >
+                      <strong>Anti-fake check:</strong> {s.autoVerification.summary}
+                    </p>
+                  )}
                   {s.rejectionReason && (
                     <p className="text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
                       <strong>Admin rejection reason:</strong> {s.rejectionReason}
@@ -334,6 +364,19 @@ export function OwnerDashboardPage({
                       )}
                     </div>
                   </div>
+                  {r.autoVerification && (
+                    <p
+                      className={`text-[11px] rounded-lg px-3 py-1.5 border ${
+                        r.autoVerification.status === 'passed'
+                          ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                          : r.autoVerification.status === 'failed'
+                            ? 'bg-rose-50 border-rose-200 text-rose-800'
+                            : 'bg-amber-50 border-amber-200 text-amber-800'
+                      }`}
+                    >
+                      <strong>Anti-fake check:</strong> {r.autoVerification.summary}
+                    </p>
+                  )}
                   {r.rejectionReason && (
                     <p className="text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
                       <strong>Admin rejection reason:</strong> {r.rejectionReason}
@@ -379,7 +422,7 @@ export function OwnerDashboardPage({
               >
                 {['1BHK', '2BHK', '3BHK', '4BHK', 'villa', 'plot', 'land', 'commercial'].map((t) => (
                   <option key={t} value={t}>
-                    {t}
+                    {t.charAt(0).toUpperCase() + t.slice(1)}
                   </option>
                 ))}
               </select>
@@ -499,6 +542,8 @@ export function OwnerDashboardPage({
               </label>
             </div>
           </div>
+
+          <MediaUploadPanel items={saleUploads} onChange={setSaleUploads} accent="sales" />
 
           <label className="flex items-start gap-2.5 text-sm text-stone-700 cursor-pointer">
             <input
@@ -746,6 +791,8 @@ export function OwnerDashboardPage({
               </label>
             </div>
           </div>
+
+          <MediaUploadPanel items={rentalUploads} onChange={setRentalUploads} accent="rental" />
 
           <label className="flex items-start gap-2.5 text-sm text-stone-700 cursor-pointer">
             <input

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { query } from '../db/pool.ts';
 import { requireAuth, requireRole } from '../middleware/auth.ts';
 import { mapInquiry } from '../services/mappers.ts';
+import { createNotification } from '../services/notifications.ts';
 
 const router = Router();
 router.use(requireAuth);
@@ -128,6 +129,19 @@ router.post('/', async (req, res, next) => {
       owner_name: ownerRes.rows[0]?.full_name ?? 'Verified Owner',
     });
 
+    await createNotification({
+      userId: String(listing.owner_id),
+      category: 'new_inquiry',
+      title:
+        d.inquiryType === 'visit_request'
+          ? `New visit request on "${String(listing.title)}"`
+          : `New direct inquiry on "${String(listing.title)}"`,
+      message: `${req.user!.fullName}: ${d.message.slice(0, 200)}`,
+      listingKind: d.listingKind,
+      listingId: d.listingId,
+      inquiryId: inquiry.id,
+    });
+
     res.status(201).json({
       inquiry: {
         ...inquiry,
@@ -234,7 +248,24 @@ router.patch('/:id', async (req, res, next) => {
     );
 
     const refreshed = await query(`${INQUIRY_JOIN_SQL} WHERE i.id = $1`, [id]);
-    res.json({ inquiry: mapInquiry(refreshed.rows[0]) });
+    const updatedInquiry = mapInquiry(refreshed.rows[0]);
+
+    await createNotification({
+      userId: String(existing.requester_id),
+      category: nextStatus === 'scheduled' ? 'visit_scheduled' : 'inquiry_updated',
+      title:
+        nextStatus === 'scheduled'
+          ? `Visit scheduled for "${updatedInquiry.listingTitle ?? 'your listing'}"`
+          : `Owner replied on "${updatedInquiry.listingTitle ?? 'your listing'}"`,
+      message: parsed.data.ownerReply
+        ? parsed.data.ownerReply.slice(0, 200)
+        : `Status updated to ${nextStatus}.`,
+      listingKind: updatedInquiry.listingKind,
+      listingId: updatedInquiry.saleId ?? updatedInquiry.rentalId,
+      inquiryId: updatedInquiry.id,
+    });
+
+    res.json({ inquiry: updatedInquiry });
   } catch (err) {
     next(err);
   }

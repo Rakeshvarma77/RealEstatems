@@ -1,6 +1,8 @@
 import type {
   AdminAuditLogRecord,
   InquiryRecord,
+  ListingMediaItem,
+  ListingMediaType,
   PublicRegistrableRole,
   ReferenceRate,
   RentalListingPrivate,
@@ -41,18 +43,28 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = getStoredToken();
   const res = await fetch(path, {
     ...init,
+    credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...init.headers,
     },
   });
-  const data = (await res.json().catch(() => ({}))) as { error?: string; detail?: string };
+  const data = (await res.json().catch(() => ({}))) as {
+    error?: string;
+    detail?: string;
+    details?: Record<string, string[] | undefined>;
+  };
   if (!res.ok) {
-    const message = data.detail
-      ? `${data.error || 'Server error'} (${data.detail})`
-      : data.error || `Request failed (${res.status})`;
-    throw new ApiError(res.status, message);
+    const fieldMsg = data.details
+      ? Object.values(data.details).flat().filter(Boolean).join(' ')
+      : '';
+    const msg = fieldMsg
+      ? `${data.error || 'Invalid request.'} ${fieldMsg}`
+      : data.detail
+        ? `${data.error || 'Server error'} (${data.detail})`
+        : data.error || `Request failed (${res.status})`;
+    throw new ApiError(res.status, msg);
   }
   return data as T;
 }
@@ -86,6 +98,30 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     }),
+
+  supabaseSync: (body: {
+    accessToken: string;
+    role?: PublicRegistrableRole;
+    phone?: string;
+    city?: string;
+  }) =>
+    request<{ user: UserPublic; needsProfileCompletion?: boolean }>('/api/auth/supabase', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  updateProfile: (body: {
+    fullName?: string;
+    phone?: string;
+    city?: string;
+    role?: PublicRegistrableRole;
+  }) =>
+    request<{ user: UserPublic }>('/api/auth/profile', {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
+
+  logout: () => request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
 
   me: () => request<{ user: UserPublic }>('/api/auth/me'),
 
@@ -210,4 +246,25 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify(body),
     }),
+
+  uploadMedia: async (file: File, mediaType: ListingMediaType): Promise<{ media: ListingMediaItem }> => {
+    const token = getStoredToken();
+    const form = new FormData();
+    form.append('mediaType', mediaType);
+    form.append('file', file);
+    const res = await fetch('/api/media/upload', {
+      method: 'POST',
+      credentials: 'include',
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      body: form,
+    });
+    const data = (await res.json().catch(() => ({}))) as { error?: string; media?: ListingMediaItem };
+    if (!res.ok || !data.media) {
+      throw new ApiError(res.status, data.error || `Upload failed (${res.status})`);
+    }
+    return { media: data.media };
+  },
+
+  deleteMedia: (id: string) =>
+    request<{ ok: boolean; id: string }>(`/api/media/${id}`, { method: 'DELETE' }),
 };

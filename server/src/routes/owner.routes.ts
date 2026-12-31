@@ -7,6 +7,8 @@ import {
   mapRentalPrivate,
   mapSalePrivate,
 } from '../services/mappers.ts';
+import { fetchListingExtrasMap } from '../services/listingExtras.ts';
+import { runAutomatedVerificationCheck } from '../services/verification.ts';
 
 const router = Router();
 router.use(requireAuth, requireRole('owner'));
@@ -39,8 +41,28 @@ router.get('/listings', async (req, res, next) => {
     ]);
 
     const rates = ratesRes.rows.map(mapReferenceRate);
-    const sales = salesRes.rows.map((r) => mapSalePrivate(r, rates));
-    const rentals = rentalsRes.rows.map(mapRentalPrivate);
+    const saleIds = salesRes.rows.map((r) => String(r.id));
+    const rentalIds = rentalsRes.rows.map((r) => String(r.id));
+    const [saleExtras, rentalExtras] = await Promise.all([
+      fetchListingExtrasMap('sale', saleIds),
+      fetchListingExtrasMap('rental', rentalIds),
+    ]);
+    const sales = salesRes.rows.map((r) => {
+      const id = String(r.id);
+      return {
+        ...mapSalePrivate(r, rates),
+        media: saleExtras.mediaByListing.get(id) ?? [],
+        autoVerification: saleExtras.verificationByListing.get(id) ?? null,
+      };
+    });
+    const rentals = rentalsRes.rows.map((r) => {
+      const id = String(r.id);
+      return {
+        ...mapRentalPrivate(r),
+        media: rentalExtras.mediaByListing.get(id) ?? [],
+        autoVerification: rentalExtras.verificationByListing.get(id) ?? null,
+      };
+    });
 
     res.json({
       sales,
@@ -177,14 +199,29 @@ router.patch('/listings/:kind/:id', async (req, res, next) => {
         params,
       );
       const ratesRes = await query('SELECT * FROM reference_rates');
-      const sale = mapSalePrivate(
-        {
-          ...updated.rows[0],
-          owner_name: req.user!.fullName,
-          owner_city: req.user!.city,
-        },
-        ratesRes.rows.map(mapReferenceRate),
-      );
+      const row = updated.rows[0];
+      const autoVerification = contentChanged
+        ? await runAutomatedVerificationCheck({
+            listingKind: 'sale',
+            listingId: id,
+            ownerId: req.user!.id,
+            documentNumber: String(row.document_number),
+            ownershipProofRef: String(row.ownership_proof_ref),
+            addressProofRef: String(row.address_proof_ref),
+            noBrokerAttestation: Boolean(row.no_broker_attestation),
+          })
+        : undefined;
+      const sale = {
+        ...mapSalePrivate(
+          {
+            ...row,
+            owner_name: req.user!.fullName,
+            owner_city: req.user!.city,
+          },
+          ratesRes.rows.map(mapReferenceRate),
+        ),
+        ...(autoVerification ? { autoVerification } : {}),
+      };
       res.json({ sale });
       return;
     }
@@ -276,11 +313,26 @@ router.patch('/listings/:kind/:id', async (req, res, next) => {
       `UPDATE rental_listings SET ${sets.join(', ')} WHERE id = $${params.length} RETURNING *`,
       params,
     );
-    const rental = mapRentalPrivate({
-      ...updated.rows[0],
-      owner_name: req.user!.fullName,
-      owner_city: req.user!.city,
-    });
+    const row = updated.rows[0];
+    const autoVerification = contentChanged
+      ? await runAutomatedVerificationCheck({
+          listingKind: 'rental',
+          listingId: id,
+          ownerId: req.user!.id,
+          documentNumber: String(row.document_number),
+          ownershipProofRef: String(row.ownership_proof_ref),
+          addressProofRef: String(row.address_proof_ref),
+          noBrokerAttestation: Boolean(row.no_broker_attestation),
+        })
+      : undefined;
+    const rental = {
+      ...mapRentalPrivate({
+        ...row,
+        owner_name: req.user!.fullName,
+        owner_city: req.user!.city,
+      }),
+      ...(autoVerification ? { autoVerification } : {}),
+    };
     res.json({ rental });
   } catch (err) {
     next(err);

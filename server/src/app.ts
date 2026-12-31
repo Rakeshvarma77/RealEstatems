@@ -11,6 +11,8 @@ import { query } from './db/pool.ts';
 import adminRoutes from './routes/admin.routes.ts';
 import authRoutes from './routes/auth.routes.ts';
 import inquiriesRoutes from './routes/inquiries.routes.ts';
+import mediaRoutes from './routes/media.routes.ts';
+import notificationsRoutes from './routes/notifications.routes.ts';
 import ownerRoutes from './routes/owner.routes.ts';
 import referenceRatesRoutes from './routes/referenceRates.routes.ts';
 import rentalsRoutes from './routes/rentals.routes.ts';
@@ -166,6 +168,8 @@ export function createApp(options?: AppOptions) {
   app.use('/api/owner', ownerRoutes);
   app.use('/api/admin', adminRoutes);
   app.use('/api/inquiries', inquiriesRoutes);
+  app.use('/api/media', mediaRoutes);
+  app.use('/api/notifications', notificationsRoutes);
 
   app.use('/api', (_req: Request, res: Response) => {
     res.status(404).json({ error: 'API route not found.' });

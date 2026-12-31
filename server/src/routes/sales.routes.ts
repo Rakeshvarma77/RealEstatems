@@ -7,6 +7,11 @@ import {
   mapSalePrivate,
   mapSalePublic,
 } from '../services/mappers.ts';
+import {
+  attachOwnerMediaToListing,
+  fetchPublicPhotosMap,
+} from '../services/listingExtras.ts';
+import { runAutomatedVerificationCheck } from '../services/verification.ts';
 
 const router = Router();
 
@@ -150,7 +155,17 @@ router.get('/', async (req, res, next) => {
     ]);
 
     const rates = ratesRes.rows.map(mapReferenceRate);
-    const items = rowsRes.rows.map((r) => mapSalePublic(r, rates));
+    const photosMap = await fetchPublicPhotosMap(
+      'sale',
+      rowsRes.rows.map((r) => String(r.id)),
+    );
+    const items = rowsRes.rows.map((r) => {
+      const id = String(r.id);
+      return {
+        ...mapSalePublic(r, rates),
+        photos: photosMap.get(id) ?? [],
+      };
+    });
     res.json({ items, total, page, limit });
   } catch (err) {
     next(err);
@@ -180,7 +195,13 @@ router.get('/:id', async (req, res, next) => {
       return;
     }
     const rates = ratesRes.rows.map(mapReferenceRate);
-    res.json({ sale: mapSalePublic(row, rates) });
+    const photosMap = await fetchPublicPhotosMap('sale', [id]);
+    res.json({
+      sale: {
+        ...mapSalePublic(row, rates),
+        photos: photosMap.get(id) ?? [],
+      },
+    });
   } catch (err) {
     next(err);
   }
@@ -253,12 +274,37 @@ router.post('/', requireAuth, requireRole('owner'), async (req, res, next) => {
       ],
     );
 
+    const saleId = String(inserted.rows[0].id);
+    const mediaIds = Array.isArray(body.mediaIds)
+      ? body.mediaIds.filter((v): v is string => typeof v === 'string')
+      : [];
+    const attachedMedia = await attachOwnerMediaToListing({
+      mediaIds,
+      ownerId: req.user!.id,
+      listingKind: 'sale',
+      listingId: saleId,
+    });
+    const latestVerification = await runAutomatedVerificationCheck({
+      listingKind: 'sale',
+      listingId: saleId,
+      ownerId: req.user!.id,
+      documentNumber: d.documentNumber,
+      ownershipProofRef: d.ownershipProofRef,
+      addressProofRef: d.addressProofRef,
+      noBrokerAttestation: true,
+      city: d.city,
+    });
+
     const ratesRes = await query('SELECT * FROM reference_rates');
     const rates = ratesRes.rows.map(mapReferenceRate);
-    const sale = mapSalePrivate(
-      { ...inserted.rows[0], owner_name: req.user!.fullName, owner_city: req.user!.city },
-      rates,
-    );
+    const sale = {
+      ...mapSalePrivate(
+        { ...inserted.rows[0], owner_name: req.user!.fullName, owner_city: req.user!.city },
+        rates,
+      ),
+      media: attachedMedia,
+      autoVerification: latestVerification,
+    };
     res.status(201).json({ sale });
   } catch (err) {
     next(err);

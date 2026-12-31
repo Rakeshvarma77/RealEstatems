@@ -7,6 +7,8 @@ import { after, before, describe, it } from 'node:test';
 import type { Pool, PoolClient } from 'pg';
 
 process.env.NODE_ENV = 'test';
+process.env.SUPABASE_URL = '';
+process.env.SUPABASE_SERVICE_ROLE_KEY = '';
 
 const { createApp } = await import('../../server/src/app.ts');
 const { env } = await import('../../server/src/config/env.ts');

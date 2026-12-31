@@ -55,6 +55,22 @@ async function loadUserFromToken(req: Request): Promise<AuthUser | null> {
   return mapUserPublic(row);
 }
 
+export async function optionalAuth(
+  req: Request,
+  _res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const user = await loadUserFromToken(req);
+    if (user) {
+      req.user = user;
+    }
+    next();
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function requireAuth(
   req: Request,
   res: Response,

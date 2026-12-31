@@ -8,6 +8,8 @@ import {
   mapRentalPrivate,
   mapSalePrivate,
 } from '../services/mappers.ts';
+import { fetchListingExtrasMap } from '../services/listingExtras.ts';
+import { createNotification } from '../services/notifications.ts';
 
 const router = Router();
 router.use(requireAuth, requireRole('admin'));
@@ -66,7 +68,18 @@ router.get('/listings', async (req, res, next) => {
          ORDER BY CASE ps.verification_status WHEN 'pending' THEN 0 WHEN 'rejected' THEN 1 ELSE 2 END, ps.created_at DESC`,
         params,
       );
-      sales = sRes.rows.map((r) => mapSalePrivate(r, rates));
+      const extras = await fetchListingExtrasMap(
+        'sale',
+        sRes.rows.map((r) => String(r.id)),
+      );
+      sales = sRes.rows.map((r) => {
+        const id = String(r.id);
+        return {
+          ...mapSalePrivate(r, rates),
+          media: extras.mediaByListing.get(id) ?? [],
+          autoVerification: extras.verificationByListing.get(id) ?? null,
+        };
+      });
     }
 
     if (!kind || kind === 'rental') {
@@ -79,7 +92,18 @@ router.get('/listings', async (req, res, next) => {
          ORDER BY CASE rl.verification_status WHEN 'pending' THEN 0 WHEN 'rejected' THEN 1 ELSE 2 END, rl.created_at DESC`,
         params,
       );
-      rentals = rRes.rows.map(mapRentalPrivate);
+      const extras = await fetchListingExtrasMap(
+        'rental',
+        rRes.rows.map((r) => String(r.id)),
+      );
+      rentals = rRes.rows.map((r) => {
+        const id = String(r.id);
+        return {
+          ...mapRentalPrivate(r),
+          media: extras.mediaByListing.get(id) ?? [],
+          autoVerification: extras.verificationByListing.get(id) ?? null,
+        };
+      });
     }
 
     res.json({
@@ -129,7 +153,7 @@ router.patch('/listings/:kind/:id/verify', async (req, res, next) => {
     const action = decision === 'approved' ? `approve_${kind}` : `reject_${kind}`;
     const targetType = kind === 'sale' ? 'property_sale' : 'rental_listing';
 
-    const resultRow = await withTransaction(async (client) => {
+    const resultRow = await withTransaction<Record<string, unknown> | null>(async (client) => {
       const updated = await client.query(
         `UPDATE ${table}
          SET verification_status = $1::verification_status,
@@ -171,6 +195,21 @@ router.patch('/listings/:kind/:id/verify', async (req, res, next) => {
       res.status(404).json({ error: 'Listing not found.' });
       return;
     }
+
+    await createNotification({
+      userId: String(resultRow.owner_id),
+      category: decision === 'approved' ? 'listing_approved' : 'listing_rejected',
+      title:
+        decision === 'approved'
+          ? `Your ${kind} listing is live!`
+          : `Your ${kind} listing needs changes`,
+      message:
+        decision === 'approved'
+          ? `"${String(resultRow.title)}" passed verification and is now visible publicly.`
+          : `"${String(resultRow.title)}" was rejected: ${rejectionReason ?? 'See admin notes.'}`,
+      listingKind: kind,
+      listingId: id,
+    });
 
     if (kind === 'sale') {
       const ratesRes = await query('SELECT * FROM reference_rates');

@@ -3,7 +3,6 @@ import {
   ArrowRight,
   ArrowUpRight,
   Building2,
-  CheckCircle2,
   Heart,
   Home,
   KeyRound,
@@ -13,6 +12,8 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react';
+import { CitySkyline } from '../components/CitySkyline';
+import { VerificationShowcase } from '../components/VerificationShowcase';
 
 const AP_CITIES = [
   { name: 'Visakhapatnam', note: 'Coastal homes & IT corridor' },
@@ -76,14 +77,21 @@ export function IntroPage({ onOpenAuth }: { onOpenAuth: (mode: 'login' | 'regist
     };
   }, []);
 
-  // Scroll-reveal triggers via IntersectionObserver
+  // Scroll-reveal triggers via IntersectionObserver (low threshold for tall mobile sections)
   useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') {
+      setDiscoverVisible(true);
+      setCitiesVisible(true);
+      setVerifyVisible(true);
+      return;
+    }
+
     const makeObserver = (setter: (v: boolean) => void) =>
       new IntersectionObserver(
         ([entry]) => {
           if (entry?.isIntersecting) setter(true);
         },
-        { threshold: 0.18 },
+        { threshold: 0.02, rootMargin: '0px 0px 80px 0px' },
       );
 
     const o1 = makeObserver(setDiscoverVisible);
@@ -94,7 +102,22 @@ export function IntroPage({ onOpenAuth }: { onOpenAuth: (mode: 'login' | 'regist
     if (citiesRef.current) o2.observe(citiesRef.current);
     if (verifyRef.current) o3.observe(verifyRef.current);
 
+    // Fallback: ensure sections already near the viewport never stay hidden
+    const fallbackTimer = window.setTimeout(() => {
+      const vh = window.innerHeight || 800;
+      if (discoverRef.current && discoverRef.current.getBoundingClientRect().top < vh * 1.15) {
+        setDiscoverVisible(true);
+      }
+      if (citiesRef.current && citiesRef.current.getBoundingClientRect().top < vh * 1.15) {
+        setCitiesVisible(true);
+      }
+      if (verifyRef.current && verifyRef.current.getBoundingClientRect().top < vh * 1.15) {
+        setVerifyVisible(true);
+      }
+    }, 350);
+
     return () => {
+      window.clearTimeout(fallbackTimer);
       o1.disconnect();
       o2.disconnect();
       o3.disconnect();
@@ -406,8 +429,8 @@ export function IntroPage({ onOpenAuth }: { onOpenAuth: (mode: 'login' | 'regist
             </form>
           </div>
 
-          {/* Right Column: Diagonal Card Fan on Desktop, Crisp Responsive Grid on Mobile/Tablet */}
-          <div className="lg:col-span-7 relative lg:h-[540px] grid grid-cols-1 sm:grid-cols-2 gap-4 lg:block">
+          {/* Right Column: Identical Diagonal Fanned Card Stack Across Mobile, Tablet & Desktop */}
+          <div className="lg:col-span-7 relative w-full max-w-[680px] mx-auto aspect-[680/560] min-h-[290px] sm:aspect-[680/540]">
             {/* Back-Right Tilted Card */}
             <div
               style={
@@ -425,9 +448,9 @@ export function IntroPage({ onOpenAuth }: { onOpenAuth: (mode: 'login' | 'regist
               }}
               className={`de-card-fan ${
                 discoverVisible ? 'is-visible' : ''
-              } hidden lg:block absolute top-0 right-0 w-[300px] rounded-2xl bg-white p-2 border border-[#E6D3B8] shadow-[0_24px_60px_-24px_rgba(38,19,20,0.3)] cursor-pointer hover:z-40 hover:scale-[1.03] z-10`}
+              } absolute top-[2%] right-[1%] w-[44%] rounded-xl sm:rounded-2xl bg-white p-1 sm:p-2 border border-[#E6D3B8] shadow-[0_24px_60px_-24px_rgba(38,19,20,0.3)] cursor-pointer hover:z-40 hover:scale-[1.03] z-10`}
             >
-              <div className="aspect-[16/10] rounded-xl overflow-hidden">
+              <div className="aspect-[16/10] rounded-lg sm:rounded-xl overflow-hidden">
                 <img
                   src="/images/hero-villa.jpg"
                   alt="Modern villa in Tirupati"
@@ -436,9 +459,11 @@ export function IntroPage({ onOpenAuth }: { onOpenAuth: (mode: 'login' | 'regist
                   decoding="async"
                 />
               </div>
-              <div className="px-2 pt-2.5 pb-1">
-                <p className="font-display font-semibold text-base text-[#790B13]">₹1.48 Cr</p>
-                <p className="text-[11px] text-[#5C4542] truncate">KT Road, Tirupati</p>
+              <div className="px-1 sm:px-2 pt-1 sm:pt-2.5 pb-0.5 sm:pb-1">
+                <p className="font-display font-semibold text-[11px] sm:text-base text-[#790B13] leading-tight">
+                  ₹1.48 Cr
+                </p>
+                <p className="text-[9px] sm:text-[11px] text-[#5C4542] truncate">KT Road, Tirupati</p>
               </div>
             </div>
 
@@ -459,9 +484,9 @@ export function IntroPage({ onOpenAuth }: { onOpenAuth: (mode: 'login' | 'regist
               }}
               className={`de-card-fan ${
                 discoverVisible ? 'is-visible' : ''
-              } lg:absolute lg:top-[82px] lg:right-[68px] w-full lg:w-[340px] rounded-2xl bg-white p-2 border border-[#E6D3B8] shadow-[0_26px_65px_-24px_rgba(38,19,20,0.32)] cursor-pointer hover:z-40 hover:scale-[1.03] z-20`}
+              } absolute top-[15%] right-[10%] w-[50%] rounded-xl sm:rounded-2xl bg-white p-1 sm:p-2 border border-[#E6D3B8] shadow-[0_26px_65px_-24px_rgba(38,19,20,0.32)] cursor-pointer hover:z-40 hover:scale-[1.03] z-20`}
             >
-              <div className="relative aspect-[16/10] rounded-xl overflow-hidden">
+              <div className="relative aspect-[16/10] rounded-lg sm:rounded-xl overflow-hidden">
                 <img
                   src="/images/card-estate-2.jpg"
                   alt="Contemporary apartment residence in Madhurawada, Visakhapatnam"
@@ -469,19 +494,21 @@ export function IntroPage({ onOpenAuth }: { onOpenAuth: (mode: 'login' | 'regist
                   loading="lazy"
                   decoding="async"
                 />
-                <span className="absolute top-2.5 left-2.5 rounded-full bg-[#790B13] text-[#FFF0DC] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider">
+                <span className="absolute top-1.5 left-1.5 sm:top-2.5 sm:left-2.5 rounded-full bg-[#790B13] text-[#FFF0DC] px-1.5 sm:px-2.5 py-0.5 text-[7px] sm:text-[10px] font-bold uppercase tracking-wider">
                   Verified Owner
                 </span>
               </div>
-              <div className="px-2 pt-2.5 pb-1.5 flex items-center justify-between gap-2">
+              <div className="px-1 sm:px-2 pt-1.5 sm:pt-2.5 pb-0.5 sm:pb-1.5 flex items-center justify-between gap-1.5 sm:gap-2">
                 <div className="min-w-0">
-                  <p className="font-display font-semibold text-lg text-[#790B13] tabular-nums">
+                  <p className="font-display font-semibold text-xs sm:text-lg text-[#790B13] tabular-nums leading-tight">
                     ₹84.5L
                   </p>
-                  <p className="text-xs font-medium text-[#261314] truncate">
+                  <p className="text-[9px] sm:text-xs font-medium text-[#261314] truncate">
                     Madhurawada, Visakhapatnam
                   </p>
-                  <p className="text-[11px] text-[#6B4E47]">3 BHK · 1,680 sq.ft</p>
+                  <p className="text-[8px] sm:text-[11px] text-[#6B4E47] truncate">
+                    3 BHK · 1,680 sq.ft
+                  </p>
                 </div>
                 <button
                   type="button"
@@ -490,9 +517,9 @@ export function IntroPage({ onOpenAuth }: { onOpenAuth: (mode: 'login' | 'regist
                     toggleLike('vizag');
                   }}
                   aria-label="Save listing"
-                  className="w-8 h-8 rounded-full bg-[#FFF0DC] text-[#790B13] grid place-items-center shrink-0 hover:bg-[#790B13] hover:text-[#FFF0DC] transition cursor-pointer"
+                  className="w-5 h-5 sm:w-8 sm:h-8 rounded-full bg-[#FFF0DC] text-[#790B13] grid place-items-center shrink-0 hover:bg-[#790B13] hover:text-[#FFF0DC] transition cursor-pointer"
                 >
-                  <Heart size={14} fill={likedIds.vizag ? 'currentColor' : 'none'} />
+                  <Heart className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5" fill={likedIds.vizag ? 'currentColor' : 'none'} />
                 </button>
               </div>
             </div>
@@ -514,44 +541,44 @@ export function IntroPage({ onOpenAuth }: { onOpenAuth: (mode: 'login' | 'regist
               }}
               className={`de-card-fan ${
                 discoverVisible ? 'is-visible' : ''
-              } lg:absolute lg:bottom-[86px] lg:left-[18px] w-full lg:w-[365px] rounded-2xl bg-white p-2.5 border border-[#E6D3B8] shadow-[0_32px_75px_-26px_rgba(38,19,20,0.42)] cursor-pointer hover:z-40 hover:-translate-y-1 z-30`}
+              } absolute bottom-[17%] left-[2%] w-[54%] rounded-xl sm:rounded-2xl bg-white p-1.5 sm:p-2.5 border border-[#E6D3B8] shadow-[0_32px_75px_-26px_rgba(38,19,20,0.42)] cursor-pointer hover:z-40 hover:-translate-y-1 z-30`}
             >
-              <div className="relative aspect-[16/10] rounded-xl overflow-hidden">
-                  <img
-                    src="/images/card-estate-1.jpg"
-                    alt="Luxury villa in Benz Circle, Vijayawada"
-                    className="w-full h-full object-cover object-center transition-transform duration-700 hover:scale-105"
-                    loading="lazy"
-                    decoding="async"
-                  />
-                  <span className="absolute top-2.5 left-2.5 rounded-full bg-[#FFF0DC] text-[#790B13] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider shadow-xs">
-                    Featured Sale
-                  </span>
+              <div className="relative aspect-[16/10] rounded-lg sm:rounded-xl overflow-hidden">
+                <img
+                  src="/images/card-estate-1.jpg"
+                  alt="Luxury villa in Benz Circle, Vijayawada"
+                  className="w-full h-full object-cover object-center transition-transform duration-700 hover:scale-105"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <span className="absolute top-1.5 left-1.5 sm:top-2.5 sm:left-2.5 rounded-full bg-[#FFF0DC] text-[#790B13] px-1.5 sm:px-2.5 py-0.5 text-[7px] sm:text-[10px] font-bold uppercase tracking-wider shadow-xs">
+                  Featured Sale
+                </span>
+              </div>
+              <div className="px-1 sm:px-2 pt-1.5 sm:pt-3 pb-0.5 sm:pb-1 flex items-center justify-between gap-1.5 sm:gap-2">
+                <div className="min-w-0">
+                  <p className="font-display font-semibold text-sm sm:text-2xl text-[#261314] tabular-nums leading-tight">
+                    ₹1.25 Cr
+                  </p>
+                  <p className="text-[9px] sm:text-xs font-semibold text-[#5C4542] truncate mt-0.5">
+                    Benz Circle, Vijayawada, AP
+                  </p>
+                  <p className="text-[8px] sm:text-[11px] text-[#6B4E47] truncate mt-0.5">
+                    4 BHK · 2,400 sq.ft · Verified Docs
+                  </p>
                 </div>
-                <div className="px-2 pt-3 pb-1 flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="font-display font-semibold text-2xl text-[#261314] tabular-nums">
-                      ₹1.25 Cr
-                    </p>
-                    <p className="text-xs font-semibold text-[#5C4542] truncate mt-0.5">
-                      Benz Circle, Vijayawada, AP
-                    </p>
-                    <p className="text-[11px] text-[#6B4E47] mt-0.5">
-                      4 BHK · 2,400 sq.ft · Verified Docs
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggleLike('vijayawada');
-                    }}
-                    aria-label="Save featured listing"
-                    className="w-9 h-9 rounded-full bg-[#FFF0DC] text-[#790B13] grid place-items-center shrink-0 hover:bg-[#790B13] hover:text-[#FFF0DC] transition cursor-pointer"
-                  >
-                    <Heart size={15} fill={likedIds.vijayawada ? 'currentColor' : 'none'} />
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleLike('vijayawada');
+                  }}
+                  aria-label="Save featured listing"
+                  className="w-6 h-6 sm:w-9 sm:h-9 rounded-full bg-[#FFF0DC] text-[#790B13] grid place-items-center shrink-0 hover:bg-[#790B13] hover:text-[#FFF0DC] transition cursor-pointer"
+                >
+                  <Heart className="w-3 h-3 sm:w-[15px] sm:h-[15px]" fill={likedIds.vijayawada ? 'currentColor' : 'none'} />
+                </button>
+              </div>
             </div>
 
             {/* Subtle Lower Peek Card */}
@@ -571,21 +598,22 @@ export function IntroPage({ onOpenAuth }: { onOpenAuth: (mode: 'login' | 'regist
               }}
               className={`de-card-fan ${
                 discoverVisible ? 'is-visible' : ''
-              } flex items-center justify-between gap-3 w-full sm:col-span-2 lg:col-span-1 lg:absolute lg:bottom-0 lg:left-[90px] lg:w-[350px] rounded-2xl bg-[#FFF0DC]/92 p-3.5 border border-[#E6D3B8] shadow-[0_18px_40px_-20px_rgba(38,19,20,0.25)] cursor-pointer hover:bg-white transition z-20`}
+              } flex items-center justify-between gap-2 sm:gap-3 absolute bottom-[1%] left-[13%] w-[52%] rounded-xl sm:rounded-2xl bg-[#FFF0DC]/95 p-2 sm:p-3.5 border border-[#E6D3B8] shadow-[0_18px_40px_-20px_rgba(38,19,20,0.25)] cursor-pointer hover:bg-white transition z-20`}
             >
               <div className="min-w-0">
-                <span className="inline-block rounded-full bg-[#5B1F31]/12 text-[#5B1F31] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider">
+                <span className="inline-block rounded-full bg-[#5B1F31]/12 text-[#5B1F31] px-1.5 sm:px-2 py-0.5 text-[7px] sm:text-[10px] font-bold uppercase tracking-wider">
                   Direct Rental
                 </span>
-                <p className="font-display font-semibold text-lg text-[#261314] tabular-nums mt-0.5">
-                  ₹18,500<span className="text-xs font-sans font-normal text-[#6B4E47]">/mo</span>
+                <p className="font-display font-semibold text-xs sm:text-lg text-[#261314] tabular-nums mt-0.5 leading-tight">
+                  ₹18,500
+                  <span className="text-[9px] sm:text-xs font-sans font-normal text-[#6B4E47]">/mo</span>
                 </p>
-                <p className="text-[11px] text-[#5C4542] truncate">
+                <p className="text-[8px] sm:text-[11px] text-[#5C4542] truncate">
                   2 BHK Semi-Furnished · Guntur, AP
                 </p>
               </div>
-              <span className="w-9 h-9 rounded-full bg-[#790B13] text-[#FFF0DC] grid place-items-center shrink-0">
-                <ArrowUpRight size={15} />
+              <span className="w-6 h-6 sm:w-9 sm:h-9 rounded-full bg-[#790B13] text-[#FFF0DC] grid place-items-center shrink-0">
+                <ArrowUpRight className="w-3 h-3 sm:w-[15px] sm:h-[15px]" />
               </span>
             </div>
           </div>
@@ -598,9 +626,9 @@ export function IntroPage({ onOpenAuth }: { onOpenAuth: (mode: 'login' | 'regist
       <section
         id="cities"
         ref={citiesRef}
-        className="bg-[#FFF0DC] border-t border-[#E6D3B8] py-20"
+        className="bg-[#FFF0DC] border-t border-[#E6D3B8] pt-20 overflow-hidden"
       >
-        <div className="max-w-7xl mx-auto px-5 sm:px-8 space-y-8">
+        <div className="max-w-7xl mx-auto px-5 sm:px-8 space-y-8 pb-8 sm:pb-12">
           <div
             className={`de-reveal ${
               citiesVisible ? 'is-visible' : ''
@@ -645,66 +673,21 @@ export function IntroPage({ onOpenAuth }: { onOpenAuth: (mode: 'login' | 'regist
             ))}
           </div>
         </div>
+        <CitySkyline visible={citiesVisible} />
       </section>
 
       {/* ================================================================
-          SECTION 4: 3-STEP MANUAL REVIEW
+          SECTION 4: INTERACTIVE VERIFICATION SHOWCASE
       ================================================================ */}
       <section
         id="verification"
         ref={verifyRef}
         className="max-w-7xl mx-auto px-5 sm:px-8 py-20 sm:py-24"
       >
-        <div
-          className={`de-reveal ${
-            verifyVisible ? 'is-visible' : ''
-          } rounded-[2rem] bg-[#790B13]/6 p-2 ring-1 ring-[#E6D3B8]`}
-        >
-          <div className="rounded-[calc(2rem-0.5rem)] bg-[#FFFBF5] p-8 sm:p-12 space-y-8 border border-[#E6D3B8]/80">
-            <div className="max-w-2xl">
-              <span className="inline-flex items-center rounded-full bg-[#790B13]/10 text-[#790B13] px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em]">
-                Verification Process
-              </span>
-              <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#261314] mt-3">
-                Every listing is checked before you see it
-              </h2>
-            </div>
-
-            <div className="grid md:grid-cols-3 gap-6">
-              {[
-                {
-                  step: '01',
-                  title: 'Owner Submits Proof',
-                  desc: 'Owners provide property or rental details with document numbers, ownership proof, and address confirmation.',
-                },
-                {
-                  step: '02',
-                  title: 'Admin Manual Review',
-                  desc: 'Every submission stays hidden in a pending queue until an admin manually verifies the documents and approves it.',
-                },
-                {
-                  step: '03',
-                  title: 'Direct Owner Contact',
-                  desc: 'Approved listings go live so buyers and tenants connect directly with owners and schedule visits—zero middlemen.',
-                },
-              ].map((item, idx) => (
-                <div
-                  key={item.step}
-                  style={{ transitionDelay: `${120 + idx * 90}ms` }}
-                  className={`de-reveal ${
-                    verifyVisible ? 'is-visible' : ''
-                  } rounded-2xl bg-[#FFF0DC] border border-[#E6D3B8] p-6 space-y-2`}
-                >
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#790B13] tracking-[0.18em]">
-                    <CheckCircle2 size={14} /> STEP {item.step}
-                  </span>
-                  <h3 className="font-semibold text-base text-[#261314]">{item.title}</h3>
-                  <p className="text-sm text-[#5C4542] leading-relaxed">{item.desc}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
+        <VerificationShowcase
+          visible={verifyVisible}
+          onGetStarted={() => onOpenAuth('register')}
+        />
       </section>
 
       {/* ================================================================

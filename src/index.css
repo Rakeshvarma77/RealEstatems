@@ -140,6 +140,50 @@ textarea {
   }
 }
 
+@keyframes de-step-progress {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes de-panel-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes de-pulse-dot {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+}
+
+.de-step-progress {
+  transform-origin: left center;
+  animation: de-step-progress 4.8s linear both;
+}
+
+.de-panel-in {
+  animation: de-panel-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.de-pulse-dot {
+  animation: de-pulse-dot 2s ease-in-out infinite;
+}
+
 .de-anim-hero-zoom {
   animation: de-hero-zoom 1.4s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -209,11 +253,94 @@ textarea {
 
 @media (max-width: 1023px) {
   .de-card-fan {
-    transform: translate3d(0, 24px, 0) scale(0.98);
+    transform: translate3d(28px, 18px, 0) rotate(var(--fan-rot-start, 8deg)) scale(0.96);
   }
   .de-card-fan.is-visible {
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translate3d(0, 0, 0) rotate(var(--fan-rot, 0deg)) scale(1);
   }
+}
+
+/* Animated DirectEstate architectural skyline */
+@keyframes de-skyline-drift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(-18px, 0, 0);
+  }
+}
+
+@keyframes de-window-twinkle {
+  0%, 100% {
+    opacity: 0.92;
+  }
+  50% {
+    opacity: 0.34;
+  }
+}
+
+@keyframes de-beacon-blink {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.35;
+    transform: scale(0.8);
+  }
+}
+
+.de-skyline-back {
+  opacity: 0;
+  will-change: transform, opacity;
+  transform: translate3d(0, 28px, 0);
+  transition:
+    opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.1s,
+    transform 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.1s;
+}
+
+.de-skyline-back.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  animation: de-skyline-drift 22s ease-in-out infinite 1s;
+}
+
+.de-skyline-front {
+  opacity: 0;
+  will-change: transform, opacity;
+  transform: translate3d(0, 32px, 0);
+  transition:
+    opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.de-skyline-front.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+/* 3 batched GPU layers instead of 250+ animated rects = smooth 60fps */
+.de-window-layer {
+  will-change: opacity;
+  animation: de-window-twinkle 5.2s ease-in-out infinite;
+}
+
+.de-window-layer-1 {
+  animation-delay: 0s;
+}
+
+.de-window-layer-2 {
+  animation-delay: 1.7s;
+}
+
+.de-window-layer-3 {
+  animation-delay: 3.4s;
+}
+
+.de-beacon-pulse {
+  transform-origin: center;
+  transform-box: fill-box;
+  animation: de-beacon-blink 2.4s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -223,13 +350,18 @@ textarea {
   .de-anim-meta,
   .de-anim-rail,
   .de-anim-bottom,
-  .de-anim-float {
+  .de-anim-float,
+  .de-skyline-back.is-visible,
+  .de-window-layer,
+  .de-beacon-pulse {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;
   }
   .de-reveal,
-  .de-card-fan {
+  .de-card-fan,
+  .de-skyline-back,
+  .de-skyline-front {
     opacity: 1 !important;
     transform: rotate(var(--fan-rot, 0deg)) !important;
     transition: none !important;

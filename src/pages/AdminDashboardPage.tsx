@@ -212,7 +212,19 @@ export function AdminDashboardPage({
               <div className="grid sm:grid-cols-3 gap-2.5 bg-[#FFF0DC] rounded-xl p-3 text-xs">
                 <div>
                   <span className="lbl">Document Number</span>
-                  <p className="font-mono font-semibold mt-0.5">{item.documentNumber}</p>
+                  <div className="flex items-center gap-2 mt-0.5">
+                    <p className="font-mono font-semibold truncate">{item.documentNumber}</p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(item.documentNumber).catch(() => {});
+                        onToast(`Copied document number: ${item.documentNumber}`);
+                      }}
+                      className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-white border border-[#DFC9AC] text-[#790B13] hover:bg-[#790B13] hover:text-white transition cursor-pointer shrink-0"
+                    >
+                      Copy
+                    </button>
+                  </div>
                 </div>
                 <div>
                   <span className="lbl">Ownership Proof ({item.ownershipProofType})</span>
@@ -224,28 +236,109 @@ export function AdminDashboardPage({
                 </div>
               </div>
 
-              <div className="flex flex-col sm:flex-row gap-2">
-                <input
-                  value={reasons[item.id] || ''}
-                  onChange={(e) => setReasons((r) => ({ ...r, [item.id]: e.target.value }))}
-                  placeholder="Rejection reason (required if rejecting)…"
-                  className="input !mt-0 flex-1"
-                />
-                <button
-                  type="button"
-                  onClick={() => review(kind, item.id, 'approved')}
-                  className="btn-primary !py-2 shrink-0"
+              <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                <span className="font-bold uppercase tracking-wider text-stone-500">
+                  Verify on AP Govt Portals:
+                </span>
+                <a
+                  href="https://meebhoomi.ap.gov.in/"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#DFC9AC] bg-white px-2.5 py-1 font-semibold text-[#790B13] hover:bg-[#FFF0DC] transition"
                 >
-                  <Check size={15} /> Approve
-                </button>
-                <button
-                  type="button"
-                  onClick={() => review(kind, item.id, 'rejected')}
-                  className="inline-flex items-center justify-center gap-1.5 bg-rose-600 text-white font-semibold text-sm px-4 py-2 rounded-xl hover:bg-rose-700 cursor-pointer shrink-0"
+                  MeeBhoomi AP ↗
+                </a>
+                <a
+                  href="https://registration.ap.gov.in/"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#DFC9AC] bg-white px-2.5 py-1 font-semibold text-[#790B13] hover:bg-[#FFF0DC] transition"
                 >
-                  <X size={15} /> Reject
-                </button>
+                  IGRS AP (EC / Deed) ↗
+                </a>
+                <a
+                  href="https://cdma.ap.gov.in/"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#DFC9AC] bg-white px-2.5 py-1 font-semibold text-[#5B1F31] hover:bg-[#FFF0DC] transition"
+                >
+                  CDMA AP (Property Tax) ↗
+                </a>
               </div>
+
+              {item.autoVerification && (
+                <div
+                  className={`rounded-xl border p-3 text-xs space-y-1.5 ${
+                    item.autoVerification.status === 'passed'
+                      ? 'bg-emerald-50/80 border-emerald-200 text-emerald-900'
+                      : item.autoVerification.status === 'failed'
+                        ? 'bg-rose-50/80 border-rose-200 text-rose-900'
+                        : 'bg-amber-50/80 border-amber-200 text-amber-900'
+                  }`}
+                >
+                  <p className="font-bold">{item.autoVerification.summary}</p>
+                  <div className="flex flex-wrap gap-2">
+                    {item.autoVerification.checks.map((c) => (
+                      <span
+                        key={c.code}
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                          c.passed
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-rose-100 text-rose-800'
+                        }`}
+                        title={c.detail}
+                      >
+                        {c.passed ? '✓' : '!'} {c.label}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {item.media && item.media.length > 0 && (
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {item.media.map((m) => (
+                    <a
+                      key={m.id}
+                      href={m.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#DFC9AC] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#261314] hover:bg-[#FFF0DC] transition"
+                    >
+                      {m.mediaType === 'photo'
+                        ? `Photo: ${m.originalName}`
+                        : m.mediaType === 'ownership_proof'
+                          ? `View Ownership Proof (${m.originalName})`
+                          : `View Address Proof (${m.originalName})`}
+                    </a>
+                  ))}
+                </div>
+              )}
+
+              {item.verificationStatus === 'pending' && (
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    value={reasons[item.id] || ''}
+                    onChange={(e) => setReasons((r) => ({ ...r, [item.id]: e.target.value }))}
+                    placeholder="Rejection reason (required if rejecting)…"
+                    className="input !mt-0 flex-1"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => review(kind, item.id, 'approved')}
+                    className="btn-primary !py-2 shrink-0"
+                  >
+                    <Check size={15} /> Approve
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => review(kind, item.id, 'rejected')}
+                    className="inline-flex items-center justify-center gap-1.5 bg-rose-600 text-white font-semibold text-sm px-4 py-2 rounded-xl hover:bg-rose-700 cursor-pointer shrink-0"
+                  >
+                    <X size={15} /> Reject
+                  </button>
+                </div>
+              )}
             </div>
           ))}
         </div>

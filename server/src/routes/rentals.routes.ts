@@ -3,6 +3,11 @@ import { z } from 'zod';
 import { query } from '../db/pool.ts';
 import { requireAuth, requireRole } from '../middleware/auth.ts';
 import { mapRentalPrivate, mapRentalPublic } from '../services/mappers.ts';
+import {
+  attachOwnerMediaToListing,
+  fetchPublicPhotosMap,
+} from '../services/listingExtras.ts';
+import { runAutomatedVerificationCheck } from '../services/verification.ts';
 
 const router = Router();
 
@@ -169,7 +174,22 @@ router.get('/', async (req, res, next) => {
       params,
     );
 
-    res.json({ items: rowsRes.rows.map(mapRentalPublic), total, page, limit });
+    const photosMap = await fetchPublicPhotosMap(
+      'rental',
+      rowsRes.rows.map((r) => String(r.id)),
+    );
+    res.json({
+      items: rowsRes.rows.map((r) => {
+        const id = String(r.id);
+        return {
+          ...mapRentalPublic(r),
+          photos: photosMap.get(id) ?? [],
+        };
+      }),
+      total,
+      page,
+      limit,
+    });
   } catch (err) {
     next(err);
   }
@@ -194,7 +214,13 @@ router.get('/:id', async (req, res, next) => {
       res.status(404).json({ error: 'Rental listing not found.' });
       return;
     }
-    res.json({ rental: mapRentalPublic(row) });
+    const photosMap = await fetchPublicPhotosMap('rental', [id]);
+    res.json({
+      rental: {
+        ...mapRentalPublic(row),
+        photos: photosMap.get(id) ?? [],
+      },
+    });
   } catch (err) {
     next(err);
   }
@@ -287,11 +313,36 @@ router.post('/', requireAuth, requireRole('owner'), async (req, res, next) => {
       ],
     );
 
-    const rental = mapRentalPrivate({
-      ...inserted.rows[0],
-      owner_name: req.user!.fullName,
-      owner_city: req.user!.city,
+    const rentalId = String(inserted.rows[0].id);
+    const mediaIds = Array.isArray(body.mediaIds)
+      ? body.mediaIds.filter((v): v is string => typeof v === 'string')
+      : [];
+    const attachedMedia = await attachOwnerMediaToListing({
+      mediaIds,
+      ownerId: req.user!.id,
+      listingKind: 'rental',
+      listingId: rentalId,
     });
+    const latestVerification = await runAutomatedVerificationCheck({
+      listingKind: 'rental',
+      listingId: rentalId,
+      ownerId: req.user!.id,
+      documentNumber: d.documentNumber,
+      ownershipProofRef: d.ownershipProofRef,
+      addressProofRef: d.addressProofRef,
+      noBrokerAttestation: true,
+      city: d.city,
+    });
+
+    const rental = {
+      ...mapRentalPrivate({
+        ...inserted.rows[0],
+        owner_name: req.user!.fullName,
+        owner_city: req.user!.city,
+      }),
+      media: attachedMedia,
+      autoVerification: latestVerification,
+    };
     res.status(201).json({ rental });
   } catch (err) {
     next(err);
