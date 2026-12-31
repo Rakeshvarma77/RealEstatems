@@ -114,6 +114,7 @@ export function IntroPage({ onOpenAuth }: { onOpenAuth: (mode: 'login' | 'regist
             alt="Contemporary luxury villa with cantilevered warm ivory rooflines and reflecting pool at twilight"
             className="de-anim-hero-zoom w-full h-full object-cover object-[50%_58%] select-none"
             loading="eager"
+            fetchPriority="high"
             decoding="async"
           />
         </div>

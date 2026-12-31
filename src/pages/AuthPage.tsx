@@ -93,13 +93,14 @@ export function AuthPage({
                 <span className="lbl">Full Name</span>
                 <input
                   required
+                  autoComplete="name"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   className="input"
                   placeholder="Your full name"
                 />
               </label>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="block">
                   <span className="lbl">Account Role</span>
                   <select
@@ -115,10 +116,11 @@ export function AuthPage({
                 <label className="block">
                   <span className="lbl">City</span>
                   <input
+                    autoComplete="address-level2"
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
                     className="input"
-                    placeholder="e.g. Bengaluru"
+                    placeholder="e.g. Visakhapatnam"
                   />
                 </label>
               </div>
@@ -126,6 +128,9 @@ export function AuthPage({
                 <span className="lbl">Phone Number</span>
                 <input
                   required
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   className="input"
@@ -140,6 +145,8 @@ export function AuthPage({
             <input
               required
               type="email"
+              inputMode="email"
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="input"
@@ -152,6 +159,7 @@ export function AuthPage({
             <input
               required
               type="password"
+              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
               minLength={mode === 'register' ? 8 : 1}
               value={password}
               onChange={(e) => setPassword(e.target.value)}

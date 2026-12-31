@@ -47,9 +47,12 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       ...init.headers,
     },
   });
-  const data = (await res.json().catch(() => ({}))) as { error?: string };
+  const data = (await res.json().catch(() => ({}))) as { error?: string; detail?: string };
   if (!res.ok) {
-    throw new ApiError(res.status, data.error || `Request failed (${res.status})`);
+    const message = data.detail
+      ? `${data.error || 'Server error'} (${data.detail})`
+      : data.error || `Request failed (${res.status})`;
+    throw new ApiError(res.status, message);
   }
   return data as T;
 }

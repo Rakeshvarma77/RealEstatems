@@ -15,7 +15,24 @@ async function getApp() {
 export default async function handler(req, res) {
   try {
     const app = await getApp();
-    return app(req, res);
+    await new Promise((resolve, reject) => {
+      const done = () => {
+        res.off('finish', done);
+        res.off('close', done);
+        res.off('error', onError);
+        resolve();
+      };
+      const onError = (err) => {
+        res.off('finish', done);
+        res.off('close', done);
+        res.off('error', onError);
+        reject(err);
+      };
+      res.once('finish', done);
+      res.once('close', done);
+      res.once('error', onError);
+      app(req, res);
+    });
   } catch (err) {
     console.error('DirectEstate API initialization failed:', err);
     const message =
